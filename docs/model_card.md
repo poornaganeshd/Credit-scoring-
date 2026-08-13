@@ -114,14 +114,20 @@ signal it was given — it is not independent evidence about real borrowers. Whe
 the recovered ranking *departs* from the loadings, that departure is the
 informative part.
 
-**Data availability is itself highly predictive in this model.** The
-`utility_data_missing` indicator ranks at or near the top of the global SHAP
-ranking, above several behavioural features. That is a direct consequence of
-roughly half the population lacking a utility stream: the indicator tells the
-model which other features are real. It is working as designed — the alternative
-is imputing silently and letting the model treat a placeholder as evidence — but
-it is a finding a reviewer should see, because a model that leans heavily on
+**Data availability was the single most predictive input, until it was
+suppressed.** In the unmitigated model, `utility_data_missing` ranked **first**
+in the global SHAP ranking, above every behavioural feature — a direct
+consequence of roughly 45% of the population lacking a utility stream, which
+makes the indicator the column that tells the model which other features are
+real. The indicator is working as designed; the alternative is imputing silently
+and letting the model treat a placeholder as evidence.
+
+But it was also the strongest proxy for rural residence in the model, which is
+exactly the failure a reviewer should be watching for: a model leaning on
 *whether you have data* is one step from leaning on *who tends to have data*.
+The fairness audit caught it, and stage two of the mitigation ladder neutralised
+it. In the deployed model it contributes exactly zero, and the top four features
+are all behavioural.
 
 ---
 
@@ -173,7 +179,9 @@ billing practices all move. PSI on the score distribution is the minimum.
 loop, and the `REFER` outcome exists precisely so that the ambiguous cases reach
 one.
 
-**Watch the missingness indicators.** If `utility_data_missing` or
-`wallet_data_missing` rises in the global ranking after a refit, check whether
-the model has begun using data availability as a proxy for a protected group.
-That is the failure mode this design is most exposed to.
+**Watch the missingness indicators.** They are neutralised in the currently
+deployed model precisely because one of them became a proxy. After any refit,
+check where they land in both the global SHAP ranking and the proxy-association
+ranking (`mitigation.proxy_associations` in the run report). A missingness
+indicator climbing either list is the failure mode this design is most exposed
+to, and it is the one the audit is most likely to catch late.

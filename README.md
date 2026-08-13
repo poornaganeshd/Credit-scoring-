@@ -27,8 +27,8 @@ consented raw events  →  14 behavioural features  →  calibrated ensemble
                      ▼                                    ▼                  ▼
               score 0–1000                        SHAP attribution    fairness audit
               risk tier                           improvement roadmap  DI / equalised odds
-              APPROVE / REFER / DECLINE           adverse-action        reweighing
-              indicative offer                     reasons              mitigation
+              APPROVE / REFER / DECLINE           adverse-action       mitigation
+              indicative offer                     reasons              ladder
 ```
 
 | Stream | Source | Features |
@@ -53,10 +53,11 @@ risk" rule misclassifies ~80 million seasonal migrant workers as high risk for
 doing exactly what their income requires.
 
 **Fairness is a pipeline stage, not a report.** The audit runs at the threshold
-that decides real applications. If any protected dimension breaches the 80%
-rule, the champion is retrained with Kamiran–Calders reweighing and accepted
-only if the AUC cost stays inside a declared budget. When it does not, the
-breach is reported rather than hidden.
+that decides real applications. A breach of the 80% rule or the equalised-odds
+tolerance triggers a two-stage mitigation ladder — Kamiran–Calders reweighing,
+then proxy-feature suppression — and a stage is accepted only if the AUC cost
+stays inside a declared budget. When none does, the breach is reported rather
+than hidden.
 
 ---
 
@@ -165,7 +166,7 @@ src/creditscore/
 ├── models/              factory, training with early stopping, artefact registry
 ├── evaluation/          AUC / KS / Gini / PSI, lift tables, report, figures
 ├── explainability/      SHAP engine + counterfactual improvement roadmap
-├── fairness/            DI, equalised odds, Kamiran–Calders reweighing
+├── fairness/            DI, equalised odds, reweighing + proxy suppression
 ├── scoring/             PDO scorecard, lending policy, runtime engine
 ├── pipeline/            end-to-end orchestrator
 ├── service/             FastAPI: auth, audit journal, Prometheus metrics
