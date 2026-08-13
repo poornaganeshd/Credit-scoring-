@@ -1,0 +1,286 @@
+# =============================================================================
+# Behavioural Credit Scoring — master configuration
+#
+# Every number that influences a model, a decision or a published metric lives
+# here. Nothing in `src/` hard-codes a tunable. The resolved config is hashed
+# and written into every model artefact so a score can always be traced back to
+# the exact configuration that produced it (see docs/compliance.md).
+# =============================================================================
+
+project:
+  name: behavioural-credit-scoring
+  version: "1.0.0"
+  # Global seed. Every stochastic component derives its own stream from this.
+  random_state: 42
+  artifacts_dir: artifacts
+  data_dir: data
+
+# --------------------------------------------------------------------- data --
+data:
+  # Number of applicants to simulate when no real base dataset is available.
+  # The Give Me Some Credit benchmark has 150,000 rows.
+  n_applicants: 150000
+
+  # Optional path to the real "Give Me Some Credit" training CSV. When present
+  # the target column and bureau attributes are taken from the real file and
+  # only the behavioural streams are simulated on top ("augmentation" mode).
+  # When absent the base is generated from the published GMSC marginals.
+  gmsc_csv_path: data/raw/cs-training.csv
+
+  # Report-specified default rate for the augmented base population.
+  # NOTE: the published GMSC file has an empirical rate of 6.684%; when a real
+  # CSV is supplied its own rate is used verbatim and this value is ignored.
+  # See docs/data_card.md.
+  default_rate: 0.078
+
+  # Observation window for behavioural event streams.
+  observation_months: 12
+
+  splits:
+    train: 0.70
+    validation: 0.15
+    test: 0.15
+    stratify: true
+
+# ------------------------------------------------- behavioural calibration --
+# Anchored to published aggregate statistics. Sources in docs/data_card.md.
+simulation:
+  recharge:
+    # Common Indian prepaid plan denominations (INR).
+    plan_denominations: [19, 29, 49, 79, 99, 149, 179, 199, 239, 299, 349, 399, 479, 666, 719, 839, 999]
+    # Mean days between recharges for a fully regular user.
+    base_interval_days: 28.0
+    interval_dispersion: 0.18
+
+  wallet:
+    # NPCI H1-2025: overall UPI average ticket size ~INR 1,348;
+    # P2M average ~INR 627 with 86% of P2M transactions under INR 500.
+    avg_ticket_inr: 1348.0
+    p2m_avg_ticket_inr: 627.0
+    p2m_share: 0.75
+    p2m_under_500_share: 0.86
+    monthly_txn_count_median: 24.0
+    # Share of applicants who are effectively cash-only (no wallet trail).
+    cash_only_share: 0.22
+
+  utility:
+    # Share of applicants with no billed utility connection in their own name.
+    no_utility_share: 0.18
+    billing_cycle_days: 30
+    base_bill_inr: 720.0
+
+  location:
+    n_zones: 40
+    seasonal_migrant_share: 0.14
+    # A seasonal migrant cycles between a small set of zones on a regular
+    # period; this is stability, not instability. See features/engineering.py.
+    migration_period_days: 165
+    migration_period_jitter: 0.10
+
+  # Strength of the coupling between latent financial discipline and the
+  # observable behavioural signals. Lower = noisier signals = harder problem.
+  # Calibrated so that the gradient-boosted model lands in the 0.78-0.84
+  # AUC band reported in the alternative-data literature.
+  signal_to_noise: 0.92
+
+  # Structural (non-risk) demographic disparities in *data availability*.
+  # These are the mechanism that produces disparate impact without any
+  # underlying difference in repayment behaviour, and are what the fairness
+  # audit in `creditscore.fairness` is designed to detect.
+  demographics:
+    female_share: 0.48
+    rural_share: 0.65
+    # Multiplicative effect on observed digital-signal density (not on the
+    # true default propensity).
+    female_wallet_activity_multiplier: 0.55
+    rural_wallet_activity_multiplier: 0.50
+    rural_utility_coverage_multiplier: 0.50
+    migrant_utility_coverage_multiplier: 0.38
+
+    # Shared-handset effect. Where a household shares one connection, an
+    # individual's recharge record is sparser and more erratic than their
+    # actual payment behaviour — the record describes the household, not the
+    # applicant. Handset sharing is markedly more common among women and in
+    # rural households (GSMA Mobile Gender Gap reporting), so this degrades
+    # exactly the recharge-regularity signals the model leans on most, with no
+    # corresponding difference in repayment. It is the primary mechanism the
+    # fairness audit is built to detect.
+    female_shared_handset_share: 0.40
+    rural_shared_handset_share: 0.42
+    shared_handset_irregularity: 0.85
+    shared_handset_frequency_multiplier: 0.58
+
+# ------------------------------------------------------------------ models --
+models:
+  # SMOTE is fitted on the training fold only, never on validation or test.
+  smote:
+    enabled: true
+    sampling_strategy: 0.35
+    k_neighbors: 5
+
+  # Early stopping for the gradient-boosted model. The watch set is carved out
+  # of the *training* fold before resampling, so validation stays reserved for
+  # model selection and calibration and the test fold is never touched.
+  early_stopping:
+    enabled: true
+    rounds: 60
+    holdout_fraction: 0.15
+
+  logistic_regression:
+    scale_features: true
+    grid:
+      # L2 is the solver default; `penalty` is deprecated from scikit-learn 1.8.
+      C: [0.01, 0.1, 1.0]
+      solver: ["lbfgs"]
+      max_iter: [2000]
+      class_weight: ["balanced"]
+
+  random_forest:
+    scale_features: false
+    grid:
+      n_estimators: [300]
+      max_depth: [10, 16]
+      min_samples_leaf: [40]
+      max_features: ["sqrt"]
+      class_weight: ["balanced_subsample"]
+
+  xgboost:
+    scale_features: false
+    grid:
+      # n_estimators is an upper bound; early stopping selects the real depth
+      # of the ensemble on the held-out watch set.
+      n_estimators: [1500]
+      max_depth: [4, 6]
+      learning_rate: [0.03]
+      subsample: [0.85]
+      colsample_bytree: [0.8]
+      min_child_weight: [30]
+      reg_lambda: [3.0]
+
+  # Model selected for deployment; "auto" picks the best validation AUC-ROC.
+  selection_metric: roc_auc
+  champion: auto
+  # Models within this much of the leader are treated as indistinguishable, and
+  # the simplest of them wins. Multi-threaded tree fitting varies in the last
+  # few decimal places between runs, so a strict argmax can deploy a different
+  # model each time from identical inputs. Parsimony as a tie-break is both a
+  # stable rule and standard model-risk practice.
+  selection_tolerance: 0.002
+
+  # Probability calibration on the validation fold. Ranking metrics (AUC/KS/
+  # Gini) are calibration-invariant, but the scorecard and the affordability
+  # policy consume the probability directly, so it must be well calibrated.
+  calibration:
+    enabled: true
+    method: isotonic
+
+# ---------------------------------------------------------------- fairness --
+fairness:
+  # Attributes are held out of the feature matrix entirely — they are used for
+  # auditing only, never for scoring.
+  attributes:
+    gender:
+      privileged: male
+      unprivileged: female
+    area:
+      privileged: urban
+      unprivileged: rural
+    migrant_status:
+      privileged: settled
+      unprivileged: seasonal_migrant
+  # The conventional "80% rule" (EEOC four-fifths rule) adopted as the
+  # disparate-impact floor.
+  disparate_impact_floor: 0.80
+  equalized_odds_tolerance: 0.10
+  mitigation:
+    method: reweighing          # Kamiran & Calders (2012) pre-processing
+    enabled: true
+    # Mitigation is only retrained when at least one dimension fails the audit,
+    # and is accepted only if the AUC cost stays within this budget.
+    max_auc_degradation: 0.05
+
+    # Second stage, applied when reweighing leaves the breach standing.
+    #
+    # Reweighing corrects a base-rate imbalance between groups. When groups
+    # default at the same rate — as they do here by construction — its weights
+    # are all ~1.0 and it cannot move the audit at all. The disparity in this
+    # system comes from one group's behaviour being *measured* worse, so the
+    # remedy is to close the proxy channel: neutralise the features that most
+    # strongly encode group membership and retrain. The neutraliser lives
+    # inside the fitted pipeline, so no protected attribute is ever needed at
+    # inference. See docs/fairness.md.
+    proxy_suppression:
+      enabled: true
+      # Absolute point-biserial correlation with a group indicator above which
+      # a feature is treated as a proxy variable.
+      association_threshold: 0.15
+      max_features: 4
+
+# --------------------------------------------------------------- scorecard --
+scorecard:
+  # Points-to-double-the-odds scaling, the standard retail-credit convention.
+  base_score: 600
+  base_odds: 20.0        # good:bad odds at base_score
+  pdo: 50                # points to double the odds
+  min_score: 0
+  max_score: 1000
+
+# ------------------------------------------------------------------ policy --
+policy:
+  tiers:
+    - name: LOW
+      min_score: 700
+    - name: MEDIUM
+      min_score: 550
+    - name: HIGH
+      min_score: 0
+  # Decision threshold on the calibrated probability of default, set below the
+  # portfolio base rate to reflect the tight risk appetite of unsecured lending
+  # to a thin-file segment; it yields an automated approval rate in the 55-65%
+  # band, with a manual-review band above it. This is the threshold the fairness
+  # audit runs at, because it is the threshold that decides real applications.
+  approval_max_pd: 0.06
+  referral_max_pd: 0.12
+  # Loan sizing.
+  multiple_of_monthly_income:
+    LOW: 4.0
+    MEDIUM: 2.0
+    HIGH: 0.75
+  absolute_cap_inr: 200000
+  absolute_floor_inr: 5000
+  # Fixed-obligation-to-income ratio ceiling used for the affordability check.
+  max_foir: 0.50
+  indicative_tenure_months: 12
+  indicative_annual_rate:
+    LOW: 0.16
+    MEDIUM: 0.22
+    HIGH: 0.28
+
+# --------------------------------------------------------------- explainer --
+explainability:
+  # Rows sampled from the training fold to build the SHAP background set.
+  background_sample: 500
+  # Rows used for the global importance ranking.
+  global_sample: 5000
+  top_k_local: 6
+  # Number of improvement actions surfaced per applicant.
+  max_recommendations: 3
+  # Counterfactual target percentile a recommendation moves a feature to.
+  recommendation_target_percentile: 0.70
+
+# ----------------------------------------------------------------- service --
+service:
+  host: 0.0.0.0
+  port: 8000
+  model_path: artifacts/models/champion.joblib
+  # Set CREDITSCORE_SERVICE__API_KEYS (comma separated) to enable auth.
+  api_keys: []
+  require_auth: false
+  audit_log_path: audit/decisions.jsonl
+  audit_enabled: true
+  max_batch_size: 500
+  cors_origins: ["*"]
+
+logging:
+  level: INFO
+  json: true

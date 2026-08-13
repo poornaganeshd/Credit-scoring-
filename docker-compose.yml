@@ -1,0 +1,59 @@
+# Trains once, then serves the API and the dashboard against that artefact.
+#
+#   docker compose up --build
+#
+# Artefacts and the decision journal live in named volumes so they survive a
+# rebuild — a journal that vanishes on redeploy is not an audit trail.
+
+services:
+  trainer:
+    build: .
+    image: creditscore:latest
+    command: ["creditscore", "train"]
+    environment:
+      # Trim the population for a quick first run; remove for the full 150k.
+      CREDITSCORE_DATA__N_APPLICANTS: "60000"
+      CREDITSCORE_LOGGING__JSON: "true"
+    volumes:
+      - artifacts:/app/artifacts
+      - data:/app/data
+    restart: "no"
+
+  api:
+    build: .
+    image: creditscore:latest
+    depends_on:
+      trainer:
+        condition: service_completed_successfully
+    ports:
+      - "8000:8000"
+    environment:
+      CREDITSCORE_SERVICE__HOST: "0.0.0.0"
+      CREDITSCORE_SERVICE__PORT: "8000"
+      # Enable auth by setting both:
+      # CREDITSCORE_SERVICE__REQUIRE_AUTH: "true"
+      # CREDITSCORE_SERVICE__API_KEYS: '["replace-me"]'
+    volumes:
+      - artifacts:/app/artifacts:ro
+      - audit:/app/audit
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    image: creditscore:latest
+    depends_on:
+      trainer:
+        condition: service_completed_successfully
+    command:
+      ["creditscore", "dashboard", "--port", "8501"]
+    ports:
+      - "8501:8501"
+    volumes:
+      - artifacts:/app/artifacts:ro
+      - data:/app/data:ro
+    restart: unless-stopped
+
+volumes:
+  artifacts:
+  data:
+  audit:

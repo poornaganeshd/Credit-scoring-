@@ -1,0 +1,183 @@
+{
+  "applicant_id": "DEMO000007",
+  "as_of": "2026-08-13",
+  "observation_months": 12,
+  "monthly_income_proxy_inr": 14000.0,
+  "consents": [
+    {
+      "stream": "recharge",
+      "granted": true,
+      "granted_on": "2025-08-18",
+      "expires_on": "2027-02-09",
+      "purpose": "credit_assessment",
+      "reference": "AA-RECHARGE-000007"
+    },
+    {
+      "stream": "utility",
+      "granted": true,
+      "granted_on": "2025-08-18",
+      "expires_on": "2027-02-09",
+      "purpose": "credit_assessment",
+      "reference": "AA-UTILITY-000007"
+    },
+    {
+      "stream": "wallet",
+      "granted": true,
+      "granted_on": "2025-08-18",
+      "expires_on": "2027-02-09",
+      "purpose": "credit_assessment",
+      "reference": "AA-WALLET-000007"
+    },
+    {
+      "stream": "location",
+      "granted": true,
+      "granted_on": "2025-08-18",
+      "expires_on": "2027-02-09",
+      "purpose": "credit_assessment",
+      "reference": "AA-LOCATION-000007"
+    }
+  ],
+  "recharges": [
+    {
+      "event_date": "2025-08-30",
+      "amount_inr": 299.0,
+      "validity_days": 28
+    },
+    {
+      "event_date": "2025-09-29",
+      "amount_inr": 239.0,
+      "validity_days": 28
+    },
+    {
+      "event_date": "2025-10-19",
+      "amount_inr": 179.0,
+      "validity_days": 28
+    },
+    {
+      "event_date": "2025-11-01",
+      "amount_inr": 199.0,
+      "validity_days": 28
+    },
+    {
+      "event_date": "2025-11-23",
+      "amount_inr": 239.0,
+      "validity_days": 28
+    },
+    {
+      "event_date": "2025-12-19",
+      "amount_inr": 199.0,
+      "validity_days": 28
+    }
+  ],
+  "utility_bills": [
+    {
+      "bill_date": "2025-08-18",
+      "due_date": "2025-09-02",
+      "amount_inr": 764.31,
+      "paid_on": "2025-09-07",
+      "utility_type": "electricity"
+    },
+    {
+      "bill_date": "2025-09-17",
+      "due_date": "2025-10-02",
+      "amount_inr": 828.73,
+      "paid_on": "2025-10-07",
+      "utility_type": "electricity"
+    },
+    {
+      "bill_date": "2025-10-17",
+      "due_date": "2025-11-01",
+      "amount_inr": 736.62,
+      "paid_on": "2025-10-31",
+      "utility_type": "electricity"
+    },
+    {
+      "bill_date": "2025-11-16",
+      "due_date": "2025-12-01",
+      "amount_inr": 866.74,
+      "paid_on": "2025-12-01",
+      "utility_type": "electricity"
+    }
+  ],
+  "wallet_transactions": [
+    {
+      "txn_date": "2025-08-22",
+      "amount_inr": 41.93,
+      "direction": "debit",
+      "channel": "p2m",
+      "closing_balance_inr": 2639.83
+    },
+    {
+      "txn_date": "2025-08-23",
+      "amount_inr": 366.84,
+      "direction": "debit",
+      "channel": "p2m",
+      "closing_balance_inr": 2554.52
+    },
+    {
+      "txn_date": "2025-08-26",
+      "amount_inr": 114.24,
+      "direction": "debit",
+      "channel": "p2m",
+      "closing_balance_inr": 2527.96
+    },
+    {
+      "txn_date": "2025-08-27",
+      "amount_inr": 151.06,
+      "direction": "debit",
+      "channel": "p2m",
+      "closing_balance_inr": 2492.83
+    },
+    {
+      "txn_date": "2025-08-27",
+      "amount_inr": 114.55,
+      "direction": "debit",
+      "channel": "p2m",
+      "closing_balance_inr": 2466.19
+    },
+    {
+      "txn_date": "2025-09-03",
+      "amount_inr": 3190.03,
+      "direction": "debit",
+      "channel": "p2m",
+      "closing_balance_inr": 1724.37
+    },
+    {
+      "txn_date": "2025-09-04",
+      "amount_inr": 7567.35,
+      "direction": "debit",
+      "channel": "p2m",
+      "closing_balance_inr": 0.0
+    },
+    {
+      "txn_date": "2025-09-06",
+      "amount_inr": 170.94,
+      "direction": "credit",
+      "channel": "p2m",
+      "closing_balance_inr": 4.38
+    }
+  ],
+  "location_spells": [
+    {
+      "zone_id": "Z005",
+      "start_date": "2025-08-18",
+      "end_date": "2025-11-16"
+    },
+    {
+      "zone_id": "Z034",
+      "start_date": "2025-11-17",
+      "end_date": "2026-04-27"
+    },
+    {
+      "zone_id": "Z005",
+      "start_date": "2026-04-28",
+      "end_date": "2026-08-10"
+    }
+  ],
+  "demographics": {
+    "gender": "female",
+    "area": "rural",
+    "migrant_status": "seasonal_migrant",
+    "age": 34
+  }
+}
