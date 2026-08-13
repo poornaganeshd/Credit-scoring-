@@ -211,9 +211,7 @@ class ProxyNeutralizer(BaseEstimator, TransformerMixin):
         unknown = set(names) - set(frame.columns)
         if unknown:
             raise ValueError(f"cannot neutralise unknown features: {sorted(unknown)}")
-        self.fill_values_: dict[str, float] = {
-            name: float(frame[name].median()) for name in names
-        }
+        self.fill_values_: dict[str, float] = {name: float(frame[name].median()) for name in names}
         self.feature_names_in_ = np.asarray(frame.columns, dtype=object)
         return self
 

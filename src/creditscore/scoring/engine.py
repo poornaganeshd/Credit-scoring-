@@ -111,14 +111,11 @@ class ScoringEngine:
             floor = float(payload.get("floor", self.cfg.fairness.disparate_impact_floor))
             if di is not None and np.isfinite(float(di)) and float(di) < floor:
                 breaches.append(
-                    f"a disparate impact ratio of {float(di):.2f}, below the "
-                    f"{floor:.2f} threshold"
+                    f"a disparate impact ratio of {float(di):.2f}, below the {floor:.2f} threshold"
                 )
 
             odds = payload.get("equalized_odds_difference")
-            tolerance = float(
-                payload.get("tolerance", self.cfg.fairness.equalized_odds_tolerance)
-            )
+            tolerance = float(payload.get("tolerance", self.cfg.fairness.equalized_odds_tolerance))
             if odds is not None and np.isfinite(float(odds)) and abs(float(odds)) > tolerance:
                 breaches.append(
                     f"an equalised-odds difference of {abs(float(odds)):.2f}, above the "

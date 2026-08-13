@@ -33,13 +33,36 @@ jobs:
       - name: mypy
         run: mypy src/creditscore
 
+      # mypy is configured to type-check against the project's *minimum*
+      # supported Python, which is what catches stdlib symbols that exist in
+      # the development interpreter but not in the oldest supported one. If
+      # these drift apart that guarantee silently disappears.
+      - name: Type-check target matches the declared minimum Python
+        run: |
+          python - <<'EOF'
+          import re, sys, tomllib
+          cfg = tomllib.load(open("pyproject.toml", "rb"))
+          floor = re.search(r"(\d+\.\d+)", cfg["project"]["requires-python"]).group(1)
+          target = cfg["tool"]["mypy"]["python_version"]
+          ruff_target = cfg["tool"]["ruff"]["target-version"]
+          expected_ruff = "py" + floor.replace(".", "")
+          problems = []
+          if target != floor:
+              problems.append(f"mypy python_version={target} but requires-python floor is {floor}")
+          if ruff_target != expected_ruff:
+              problems.append(f"ruff target-version={ruff_target} but expected {expected_ruff}")
+          if problems:
+              sys.exit("; ".join(problems))
+          print(f"consistent: floor {floor}, mypy {target}, ruff {ruff_target}")
+          EOF
+
   test:
     name: Tests (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

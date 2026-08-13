@@ -63,9 +63,12 @@ than hidden.
 
 ## Quick start
 
+Requires **Python 3.11 or newer** — `shap` dropped 3.10 at 0.50, and the older
+release that 3.10 permits cannot parse the models XGBoost 3.x produces.
+
 ```bash
 git clone <this repo> && cd Credit-scoring-
-python -m venv .venv && source .venv/bin/activate
+python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e ".[all]"
 
 creditscore train           # data, models, audit, artefact, figures  (~3 min)
@@ -256,8 +259,17 @@ make train       # full pipeline
 make all         # lint, test, train
 ```
 
-CI runs lint, type-check and the fast test suite on every push, then a reduced
-end-to-end pipeline to catch integration breakage.
+CI runs lint and type-check, the full test suite on Python 3.11 and 3.12, a
+reduced end-to-end pipeline, and a Docker build.
+
+Two details worth keeping if you fork this. **mypy is configured to type-check
+against the project's minimum supported Python**, not the interpreter you happen
+to develop on — that is what catches stdlib symbols which exist in your
+interpreter but not in the oldest one you claim to support, and CI asserts the
+two stay in lockstep. **The formatter and type checker are pinned exactly**,
+because `ruff format --check` and mypy both change their output between
+releases, and an unpinned tool in a CI gate turns a green build red on someone
+else's release schedule.
 
 ### Using the real base dataset
 

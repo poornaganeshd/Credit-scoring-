@@ -304,9 +304,7 @@ def generate_location(
         first = float(rng.uniform(0.35, 1.0) * period)
         while elapsed < horizon:
             leg = (
-                first
-                if not legs
-                else period * (1.0 + rng.normal(0.0, loc.migration_period_jitter))
+                first if not legs else period * (1.0 + rng.normal(0.0, loc.migration_period_jitter))
             )
             leg = float(np.clip(leg, 25.0, horizon))
             leg = min(leg, horizon - elapsed)
