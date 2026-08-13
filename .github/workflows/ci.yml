@@ -148,11 +148,30 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Image starts and reports a degraded model-less state
         run: |
+          set -uo pipefail
           docker run -d --name cs -p 8000:8000 creditscore:ci
-          for i in $(seq 1 30); do
-            if curl -fsS http://localhost:8000/health > /tmp/health.json; then break; fi
+          ready=""
+          for _ in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health > /tmp/health.json 2>/dev/null; then
+              ready=yes; break
+            fi
+            # A container that has already exited will never become ready.
+            if [ "$(docker inspect -f '{{.State.Running}}' cs)" != "true" ]; then
+              break
+            fi
             sleep 2
           done
+
+          if [ -z "$ready" ]; then
+            echo "::error::the container never served /health"
+            echo "--- docker inspect ---"
+            docker inspect -f 'running={{.State.Running}} exit={{.State.ExitCode}} err={{.State.Error}}' cs || true
+            echo "--- container logs ---"
+            docker logs cs 2>&1 | tail -50 || true
+            docker rm -f cs || true
+            exit 1
+          fi
+
           cat /tmp/health.json
           grep -q '"model_loaded":false' /tmp/health.json
           docker rm -f cs
